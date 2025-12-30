@@ -5,25 +5,22 @@ import SwiftData
 final class Player {
     var id: UUID
     var name: String
-    var email: String
+    var email: String?
     var phoneNumber: String?
-    var ranking: Int
 
     var category: Category?
 
     init(
         id: UUID = UUID(),
         name: String,
-        email: String,
+        email: String? = nil,
         phoneNumber: String? = nil,
-        ranking: Int = 0,
         category: Category? = nil
     ) {
         self.id = id
         self.name = name
         self.email = email
         self.phoneNumber = phoneNumber
-        self.ranking = ranking
         self.category = category
     }
 }

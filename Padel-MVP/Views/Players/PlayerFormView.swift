@@ -4,12 +4,11 @@ import SwiftData
 struct PlayerFormView: View {
     @Environment(\.dismiss) private var dismiss
     let modelContainer: ModelContainer
-    let onSave: (String, String, String?, Int) -> Void
+    let onSave: (String, String?, String?) -> Void
 
     @State private var name: String = ""
     @State private var email: String = ""
     @State private var phoneNumber: String = ""
-    @State private var ranking: Int = 0
 
     var body: some View {
         NavigationStack {
@@ -24,10 +23,6 @@ struct PlayerFormView: View {
                         .textContentType(.telephoneNumber)
                         .keyboardType(.phonePad)
                 }
-
-                Section("Ranking") {
-                    Stepper("Ranking: \(ranking)", value: $ranking, in: 0...1000)
-                }
             }
             .navigationTitle("New Player")
             .navigationBarTitleDisplayMode(.inline)
@@ -40,10 +35,11 @@ struct PlayerFormView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let phone = phoneNumber.isEmpty ? nil : phoneNumber
-                        onSave(name, email, phone, ranking)
+                        let emailOpt = email.isEmpty ? nil : email
+                        onSave(name, emailOpt, phone)
                         dismiss()
                     }
-                    .disabled(name.isEmpty || email.isEmpty)
+                    .disabled(name.isEmpty)
                 }
             }
         }

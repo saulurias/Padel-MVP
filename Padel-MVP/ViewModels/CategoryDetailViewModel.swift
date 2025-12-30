@@ -26,12 +26,11 @@ class CategoryDetailViewModel {
         }
     }
 
-    func createPlayer(name: String, email: String, phoneNumber: String?, ranking: Int) {
+    func createPlayer(name: String, email: String?, phoneNumber: String?) {
         let player = Player(
             name: name,
             email: email,
             phoneNumber: phoneNumber,
-            ranking: ranking,
             category: category
         )
         do {

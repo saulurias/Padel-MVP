@@ -4,7 +4,6 @@ import SwiftData
 struct MatchDaysListView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel: MatchDaysViewModel
-    @State private var showingConfirmation = false
 
     init(category: Category, modelContainer: ModelContainer) {
         let matchDayRepository = MatchDayRepository(modelContainer: modelContainer)
@@ -78,24 +77,8 @@ struct MatchDaysListView: View {
                             }
                         }
                     } header: {
-                        HStack {
-                            Text("Match Days")
-                            Spacer()
-                            Button("Regenerate") {
-                                showingConfirmation = true
-                            }
-                            .font(.caption)
-                            .foregroundColor(.orange)
-                        }
+                        Text("Match Days")
                     }
-                }
-                .alert("Regenerate Calendar?", isPresented: $showingConfirmation) {
-                    Button("Cancel", role: .cancel) { }
-                    Button("Regenerate", role: .destructive) {
-                        viewModel.generateCalendar()
-                    }
-                } message: {
-                    Text("This will delete the current calendar and generate a new one.")
                 }
             }
         }

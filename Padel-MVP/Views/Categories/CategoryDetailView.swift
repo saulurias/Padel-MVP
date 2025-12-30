@@ -163,29 +163,31 @@ struct CategoryDetailView: View {
                         .font(.subheadline)
                 } else {
                     ForEach(viewModel.players) { player in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(player.name)
-                                    .font(.headline)
-                                Spacer()
-                                Text("Rank: \(player.ranking)")
-                                    .font(.caption)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 2)
-                                    .background(Color.blue.opacity(0.2))
-                                    .foregroundColor(.blue)
-                                    .cornerRadius(4)
+                        NavigationLink {
+                            PlayerEditView(player: player, modelContainer: modelContext.container) {
+                                // Refresh when returning
+                                viewModel.loadPlayers()
                             }
-                            Text(player.email)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            if let phone = player.phoneNumber {
-                                Text(phone)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(player.name)
+                                        .font(.headline)
+                                    Spacer()
+                                }
+                                if let email = player.email {
+                                    Text(email)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                if let phone = player.phoneNumber {
+                                    Text(phone)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
                             }
+                            .padding(.vertical, 4)
                         }
-                        .padding(.vertical, 4)
                     }
                     .onDelete(perform: deletePlayers)
                 }
@@ -203,8 +205,8 @@ struct CategoryDetailView: View {
             }
         }
         .sheet(isPresented: $showingAddPlayer) {
-            PlayerFormView(modelContainer: modelContext.container) { name, email, phone, ranking in
-                viewModel.createPlayer(name: name, email: email, phoneNumber: phone, ranking: ranking)
+            PlayerFormView(modelContainer: modelContext.container) { name, email, phone in
+                viewModel.createPlayer(name: name, email: email, phoneNumber: phone)
             }
         }
         .onAppear {

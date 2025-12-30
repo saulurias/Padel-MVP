@@ -47,7 +47,7 @@ class DayGroupRepository {
             predicate: #Predicate { player in
                 playerIDs.contains(player.id)
             },
-            sortBy: [SortDescriptor(\.ranking)]
+            sortBy: [SortDescriptor(\.name)]
         )
         return try modelContext.fetch(descriptor)
     }

@@ -212,9 +212,6 @@ struct StandingRow: View {
                 Text(standing.player.name)
                     .font(.body)
                     .fontWeight(isTopThree ? .semibold : .regular)
-                Text("Rank: \(standing.player.ranking)")
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 8)

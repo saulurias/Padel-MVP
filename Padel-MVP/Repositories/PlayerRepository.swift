@@ -20,7 +20,7 @@ class PlayerRepository {
     // Read all
     func fetchAll() throws -> [Player] {
         let descriptor = FetchDescriptor<Player>(
-            sortBy: [SortDescriptor(\.ranking), SortDescriptor(\.name)]
+            sortBy: [SortDescriptor(\.name)]
         )
         return try modelContext.fetch(descriptor)
     }
@@ -38,7 +38,7 @@ class PlayerRepository {
         let categoryID = category.id
         let descriptor = FetchDescriptor<Player>(
             predicate: #Predicate { $0.category?.id == categoryID },
-            sortBy: [SortDescriptor(\.ranking), SortDescriptor(\.name)]
+            sortBy: [SortDescriptor(\.name)]
         )
         return try modelContext.fetch(descriptor)
     }

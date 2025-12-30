@@ -37,7 +37,7 @@ class CalendarGenerator {
 
     func generateCalendar(for category: Category) throws {
         // Validate exactly 16 players
-        let players = category.players.sorted { $0.ranking < $1.ranking }
+        let players = category.players.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         guard !players.isEmpty else {
             throw CalendarGenerationError.categoryHasNoPlayers
         }

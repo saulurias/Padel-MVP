@@ -9,8 +9,8 @@ struct DayGroupDetailView: View {
     @State private var courtIndex: Int
     @State private var matchDate: Date
     @State private var timeSlot: Date
-    @State private var isEditingCourt: Bool = false
-    @State private var showingRotationsView: Bool = false
+    // Canonical time slots for this matchday (same source as MasterSchedule)
+    @State private var effectiveTimeSlots: [Date] = []
 
     init(dayGroup: DayGroup, modelContainer: ModelContainer) {
         let dayGroupRepository = DayGroupRepository(modelContainer: modelContainer)
@@ -35,100 +35,66 @@ struct DayGroupDetailView: View {
         _courtIndex = State(initialValue: dayGroup.courtIndex ?? 1)
         _matchDate = State(initialValue: dayGroup.matchDate ?? Date())
         _timeSlot = State(initialValue: dayGroup.timeSlot ?? Date())
-        _isEditingCourt = State(initialValue: !dayGroup.isCourtSlotAssigned)
     }
 
     var body: some View {
         List {
             Section("Players") {
-                ForEach(viewModel.players) { player in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(player.name)
-                                .font(.headline)
-                            Text(player.email)
+                ForEach(viewModel.players, id: \.id) { player in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(player.name)
+                            .font(.headline)
+                        if let phone = player.phoneNumber, !phone.isEmpty {
+                            Text(phone)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
-                        Spacer()
-                        Text("Rank: \(player.ranking)")
-                            .font(.caption)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2)
-                            .background(Color.blue.opacity(0.2))
-                            .foregroundColor(.blue)
-                            .cornerRadius(4)
                     }
-                    .padding(.vertical, 4)
                 }
             }
 
             Section("Court Slot Assignment") {
-                if isEditingCourt {
-                    Stepper("Court: \(courtIndex)", value: $courtIndex, in: 1...10)
-                    DatePicker("Match Date", selection: $matchDate, displayedComponents: .date)
-                    DatePicker("Time Slot", selection: $timeSlot, displayedComponents: .hourAndMinute)
-
-                    Button {
-                        saveCourtSlot()
-                    } label: {
-                        HStack {
-                            Spacer()
-                            Text("Save Court Slot")
-                                .fontWeight(.semibold)
-                            Spacer()
+                if viewModel.dayGroup.isCourtSlotAssigned {
+                    HStack {
+                        Text("Court")
+                        Spacer()
+                        if let courtIdx = viewModel.dayGroup.courtIndex {
+                            Text("Court \(courtIdx)")
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    HStack {
+                        Text("Match Date")
+                        Spacer()
+                        if let date = viewModel.dayGroup.matchDate {
+                            Text(date.formatted(date: .abbreviated, time: .omitted))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    HStack {
+                        Text("Time Slot")
+                        Spacer()
+                        if let time = viewModel.dayGroup.timeSlot {
+                            Text(time.formatted(date: .omitted, time: .shortened))
+                                .foregroundColor(.secondary)
                         }
                     }
                 } else {
-                    if viewModel.dayGroup.isCourtSlotAssigned {
-                        HStack {
-                            Text("Court")
-                            Spacer()
-                            if let courtIdx = viewModel.dayGroup.courtIndex {
-                                Text("Court \(courtIdx)")
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        HStack {
-                            Text("Match Date")
-                            Spacer()
-                            if let date = viewModel.dayGroup.matchDate {
-                                Text(date.formatted(date: .abbreviated, time: .omitted))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        HStack {
-                            Text("Time Slot")
-                            Spacer()
-                            if let time = viewModel.dayGroup.timeSlot {
-                                Text(time.formatted(date: .omitted, time: .shortened))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        Button {
-                            isEditingCourt = true
-                        } label: {
-                            HStack {
-                                Spacer()
-                                Text("Edit Court Slot")
-                                Spacer()
-                            }
-                        }
-                    } else {
-                        Text("No court slot assigned yet")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Not assigned")
                             .foregroundColor(.secondary)
                             .font(.subheadline)
-                        Button {
-                            isEditingCourt = true
-                        } label: {
-                            HStack {
-                                Spacer()
-                                Text("Assign Court Slot")
-                                Spacer()
-                            }
-                        }
+
+                        Text("Court assignments are managed from the Master Schedule.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
                     }
+                    .padding(.vertical, 4)
                 }
+
+                Text("To change court/time, use the Master Schedule screen.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
 
             // Show rotations inline
@@ -180,6 +146,7 @@ struct DayGroupDetailView: View {
         .onAppear {
             viewModel.loadPlayers()
             rotationsViewModel.loadRotations()
+            loadScheduleSettingsAndNormalizeSlot()
         }
         .alert("Error", isPresented: .constant(viewModel.errorMessage != nil)) {
             Button("OK") {
@@ -192,13 +159,61 @@ struct DayGroupDetailView: View {
         }
     }
 
-    private func saveCourtSlot() {
-        viewModel.updateCourtSlot(
-            courtIndex: courtIndex,
-            matchDate: matchDate,
-            timeSlot: timeSlot
-        )
-        isEditingCourt = false
+    private func loadScheduleSettingsAndNormalizeSlot() {
+        // Derive matchdayNumber from the DayGroup relationship
+        guard let matchdayNumber = viewModel.dayGroup.matchDay?.matchNumber,
+              let season = viewModel.dayGroup.matchDay?.category?.season else {
+            return
+        }
+
+        do {
+            let defaultsRepo = SeasonScheduleDefaultsRepository(modelContainer: modelContext.container)
+            let overridesRepo = MatchdayScheduleOverridesRepository(modelContainer: modelContext.container)
+
+            let defaults = try defaultsRepo.fetchOrCreate(for: season)
+            let defaultDate = Calendar.current.date(byAdding: .day, value: matchdayNumber - 1, to: Date()) ?? Date()
+            let overrides = try overridesRepo.fetchOrCreate(
+                season: season,
+                matchdayNumber: matchdayNumber,
+                defaultDate: defaultDate
+            )
+
+            // Force matchDate to match overrides (MasterSchedule does this too)
+            matchDate = overrides.matchDate
+
+            let slots = overrides.effectiveTimeSlots(seasonDefaults: defaults)
+            effectiveTimeSlots = slots.sorted { a, b in
+                let cal = Calendar.current
+                let ha = cal.component(.hour, from: a)
+                let ma = cal.component(.minute, from: a)
+                let hb = cal.component(.hour, from: b)
+                let mb = cal.component(.minute, from: b)
+                return ha < hb || (ha == hb && ma < mb)
+            }
+
+            // Normalize currently-selected time slot to canonical slot instance
+            if let canonical = effectiveTimeSlots.first(where: { timeMatches($0, timeSlot) }) {
+                timeSlot = canonical
+            } else if let first = effectiveTimeSlots.first {
+                // If current stored time isn't in settings, default to first slot so MasterSchedule can place it.
+                timeSlot = first
+            }
+
+            // (Optional) Normalize court index range to effective courts
+            let effectiveCourts = overrides.effectiveNumberOfCourts(seasonDefaults: defaults)
+            courtIndex = min(max(courtIndex, 1), effectiveCourts)
+
+        } catch {
+            // Keep UI usable; will fall back to DatePicker.
+            viewModel.errorMessage = "Failed to load matchday settings: \(error.localizedDescription)"
+        }
+    }
+
+    private func timeMatches(_ time1: Date, _ time2: Date) -> Bool {
+        let calendar = Calendar.current
+        let components1 = calendar.dateComponents([.hour, .minute], from: time1)
+        let components2 = calendar.dateComponents([.hour, .minute], from: time2)
+        return components1.hour == components2.hour && components1.minute == components2.minute
     }
 }
 

@@ -30,7 +30,7 @@ struct PlayerStanding: Identifiable {
     // 1. More adjusted pointsFor (descending)
     // 2. Higher adjusted point differential (descending)
     // 3. More gamesWon (descending)
-    // 4. Lower player.ranking as final tie-breaker (ascending)
+    // 4. Finally, alphabetical by player name (ascending)
     static func compare(_ lhs: PlayerStanding, _ rhs: PlayerStanding) -> Bool {
         // 1) Adjusted Points For - descending
         if lhs.adjustedPointsFor != rhs.adjustedPointsFor {
@@ -47,7 +47,7 @@ struct PlayerStanding: Identifiable {
             return lhs.gamesWon > rhs.gamesWon
         }
 
-        // 4) Player ranking - ascending (lower ranking number = higher priority)
-        return lhs.player.ranking < rhs.player.ranking
+        // 4) Name - ascending
+        return lhs.player.name.localizedCaseInsensitiveCompare(rhs.player.name) == .orderedAscending
     }
 }

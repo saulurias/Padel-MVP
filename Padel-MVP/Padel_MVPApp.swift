@@ -1,4 +1,3 @@
-//
 //  Padel_MVPApp.swift
 //  Padel-MVP
 //
@@ -28,14 +27,6 @@ struct Padel_MVPApp: App {
         do {
             let container = try ModelContainer(for: schema, configurations: [modelConfiguration])
 
-            // Seed data if database is empty
-            Task { @MainActor in
-                let repository = SeasonRepository(modelContainer: container)
-                if try repository.isEmpty() {
-                    seedData(container: container)
-                }
-            }
-
             return container
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
@@ -45,8 +36,23 @@ struct Padel_MVPApp: App {
     var body: some Scene {
         WindowGroup {
             SeasonsListView(modelContainer: sharedModelContainer)
+                .task {
+                    await seedIfNeeded()
+                }
         }
         .modelContainer(sharedModelContainer)
+    }
+
+    @MainActor
+    private func seedIfNeeded() async {
+        let repository = SeasonRepository(modelContainer: sharedModelContainer)
+        do {
+            if try repository.isEmpty() {
+                Self.seedData(container: sharedModelContainer)
+            }
+        } catch {
+            print("Failed to check or seed data: \\ (error)")
+        }
     }
 
     @MainActor
@@ -93,7 +99,6 @@ struct Padel_MVPApp: App {
                 name: name,
                 email: "\(name.replacingOccurrences(of: " ", with: ".").lowercased())@example.com",
                 phoneNumber: index % 2 == 0 ? "+123456789\(index)" : nil,
-                ranking: index + 1,
                 category: categoryA
             )
             context.insert(player)
@@ -112,7 +117,6 @@ struct Padel_MVPApp: App {
                 name: name,
                 email: "\(name.replacingOccurrences(of: " ", with: ".").lowercased())@example.com",
                 phoneNumber: index % 3 == 0 ? "+1234567\(index + 100)" : nil,
-                ranking: index + 1,
                 category: categoryB
             )
             context.insert(player)
@@ -131,7 +135,6 @@ struct Padel_MVPApp: App {
                 name: name,
                 email: "\(name.replacingOccurrences(of: " ", with: ".").lowercased())@example.com",
                 phoneNumber: index % 2 == 1 ? "+1234567\(index + 200)" : nil,
-                ranking: index + 1,
                 category: categoryC
             )
             context.insert(player)
@@ -161,3 +164,4 @@ struct Padel_MVPApp: App {
         }
     }
 }
+
