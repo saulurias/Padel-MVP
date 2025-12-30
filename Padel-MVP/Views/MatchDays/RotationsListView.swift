@@ -227,22 +227,25 @@ struct ScorePickerView: View {
                 }
 
                 Section("Team 1 Score") {
-                    TextField("Enter score (0-6)", text: $scoreTeam1Text)
+                    TextField("", text: $scoreTeam1Text)
                         .keyboardType(.numberPad)
-                        .font(.title2)
+                        .font(.title)
+                        .multilineTextAlignment(.center)
                 }
 
                 Section("Team 2 Score") {
-                    TextField("Enter score (0-6)", text: $scoreTeam2Text)
+                    TextField("", text: $scoreTeam2Text)
                         .keyboardType(.numberPad)
-                        .font(.title2)
+                        .font(.title)
+                        .multilineTextAlignment(.center)
                 }
 
                 if let s1 = Int(scoreTeam1Text), let s2 = Int(scoreTeam2Text) {
                     Section {
-                        Text("Score: \(s1) - \(s2)")
-                            .font(.headline)
+                        Text("\(s1) - \(s2)")
+                            .font(.system(size: 44, weight: .bold))
                             .frame(maxWidth: .infinity, alignment: .center)
+                            .foregroundColor(determineWinner(s1: s1, s2: s2))
                     }
                 }
             }
@@ -277,6 +280,16 @@ struct ScorePickerView: View {
             return false
         }
         return s1 >= 0 && s1 <= 6 && s2 >= 0 && s2 <= 6
+    }
+
+    private func determineWinner(s1: Int, s2: Int) -> Color {
+        if s1 > s2 {
+            return .green
+        } else if s2 > s1 {
+            return .green
+        } else {
+            return .primary
+        }
     }
 
     private func saveScore() {

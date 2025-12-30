@@ -103,9 +103,9 @@ class RankingCalculator {
             return
         }
 
-        // Determine winning team
-        let team1Won = scoreTeam1 == 6
-        let team2Won = scoreTeam2 == 6
+        // Determine winning team using score comparison (robust for any valid score)
+        let team1Won = scoreTeam1 > scoreTeam2
+        let team2Won = scoreTeam2 > scoreTeam1
 
         // Update Team 1 players
         if var standing1 = standings[team1Player1ID] {
@@ -113,7 +113,7 @@ class RankingCalculator {
             standing1.pointsAgainst += scoreTeam2
             if team1Won {
                 standing1.gamesWon += 1
-            } else {
+            } else if team2Won {
                 standing1.gamesLost += 1
             }
             standings[team1Player1ID] = standing1
@@ -124,7 +124,7 @@ class RankingCalculator {
             standing2.pointsAgainst += scoreTeam2
             if team1Won {
                 standing2.gamesWon += 1
-            } else {
+            } else if team2Won {
                 standing2.gamesLost += 1
             }
             standings[team1Player2ID] = standing2
@@ -136,7 +136,7 @@ class RankingCalculator {
             standing3.pointsAgainst += scoreTeam1
             if team2Won {
                 standing3.gamesWon += 1
-            } else {
+            } else if team1Won {
                 standing3.gamesLost += 1
             }
             standings[team2Player1ID] = standing3
@@ -147,7 +147,7 @@ class RankingCalculator {
             standing4.pointsAgainst += scoreTeam1
             if team2Won {
                 standing4.gamesWon += 1
-            } else {
+            } else if team1Won {
                 standing4.gamesLost += 1
             }
             standings[team2Player2ID] = standing4

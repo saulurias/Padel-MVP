@@ -6,8 +6,6 @@ struct MasterScheduleView: View {
     @State private var viewModel: MasterScheduleViewModel
 
     @State private var showingSettings = false
-    @State private var showingAssignmentSheet = false
-    @State private var showingEditAssignmentSheet = false
     @State private var selectedCellForAssignment: ScheduleGridCell?
     @State private var selectedCellForEdit: ScheduleGridCell?
 
@@ -35,20 +33,69 @@ struct MasterScheduleView: View {
 
             Divider()
 
-            // Main content
-            ScrollView([.horizontal, .vertical]) {
-                VStack(alignment: .leading, spacing: 0) {
-                    // Grid
-                    scheduleGrid
-
-                    // Unassigned section
-                    if !viewModel.unassignedGroups.isEmpty {
-                        unassignedSection
-                            .padding(.top, 24)
+            // Main content - Mobile-friendly list layout
+            List {
+                // Time slot sections
+                ForEach(viewModel.effectiveTimeSlots(), id: \.self) { timeSlot in
+                    Section {
+                        ForEach(1...viewModel.effectiveNumberOfCourts(), id: \.self) { courtIndex in
+                            if let cell = viewModel.gridData[courtIndex]?[timeSlot] {
+                                DayGroupCard(cell: cell)
+                                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                                    .onTapGesture {
+                                        selectedCellForEdit = cell
+                                    }
+                            } else {
+                                EmptyCourtSlot(courtIndex: courtIndex)
+                                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                            }
+                        }
+                    } header: {
+                        HStack {
+                            Image(systemName: "clock")
+                            Text(viewModel.formatTime(timeSlot))
+                                .font(.headline)
+                        }
                     }
                 }
-                .padding()
+
+                // Unassigned section
+                if !viewModel.unassignedGroups.isEmpty {
+                    Section {
+                        ForEach(groupedUnassignedByCategory(), id: \.0.id) { category, cells in
+                            DisclosureGroup {
+                                ForEach(cells) { cell in
+                                    DayGroupCard(cell: cell)
+                                        .padding(.vertical, 4)
+                                        .onTapGesture {
+                                            selectedCellForAssignment = cell
+                                        }
+                                }
+                            } label: {
+                                HStack {
+                                    Circle()
+                                        .fill(category.color)
+                                        .frame(width: 12, height: 12)
+                                    Text(category.name)
+                                        .font(.subheadline)
+                                        .fontWeight(.medium)
+                                    Spacer()
+                                    Text("\(cells.count) games")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                        }
+                    } header: {
+                        HStack {
+                            Image(systemName: "exclamationmark.triangle")
+                            Text("Unassigned Games")
+                                .font(.headline)
+                        }
+                    }
+                }
             }
+            .listStyle(.insetGrouped)
         }
         .navigationTitle("Master Schedule")
         .navigationBarTitleDisplayMode(.large)
@@ -67,32 +114,28 @@ struct MasterScheduleView: View {
         .sheet(isPresented: $showingSettings) {
             MatchdaySettingsView(viewModel: viewModel)
         }
-        .sheet(isPresented: $showingAssignmentSheet) {
-            if let cell = selectedCellForAssignment {
-                AssignmentSheetView(
-                    cell: cell,
-                    viewModel: viewModel,
-                    onAssign: { court, time in
-                        viewModel.assignDayGroup(cell.dayGroup, courtIndex: court, timeSlot: time)
-                        showingAssignmentSheet = false
-                    }
-                )
-            }
+        .sheet(item: $selectedCellForAssignment) { cell in
+            AssignmentSheetView(
+                cell: cell,
+                viewModel: viewModel,
+                onAssign: { court, time in
+                    viewModel.assignDayGroup(cell.dayGroup, courtIndex: court, timeSlot: time)
+                    selectedCellForAssignment = nil
+                }
+            )
         }
-        .sheet(isPresented: $showingEditAssignmentSheet) {
-            if let cell = selectedCellForEdit {
-                EditAssignmentSheetView(
-                    cell: cell,
-                    viewModel: viewModel,
-                    modelContainer: modelContext.container,
-                    onSave: { court, time in
-                        viewModel.updateAssignment(cell.dayGroup, courtIndex: court, timeSlot: time)
-                    },
-                    onClear: {
-                        viewModel.clearAssignment(cell.dayGroup)
-                    }
-                )
-            }
+        .sheet(item: $selectedCellForEdit) { cell in
+            EditAssignmentSheetView(
+                cell: cell,
+                viewModel: viewModel,
+                modelContainer: modelContext.container,
+                onSave: { court, time in
+                    viewModel.updateAssignment(cell.dayGroup, courtIndex: court, timeSlot: time)
+                },
+                onClear: {
+                    viewModel.clearAssignment(cell.dayGroup)
+                }
+            )
         }
         .alert("Error", isPresented: .constant(viewModel.errorMessage != nil)) {
             Button("OK") {
@@ -149,127 +192,6 @@ struct MasterScheduleView: View {
         .padding(.vertical, 12)
     }
 
-    // MARK: - Schedule Grid
-
-    private var scheduleGrid: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Header row
-            headerRow
-
-            // Time slot rows
-            ForEach(viewModel.effectiveTimeSlots(), id: \.self) { timeSlot in
-                timeSlotRow(timeSlot: timeSlot)
-            }
-        }
-        .background(Color(uiColor: .systemBackground))
-        .cornerRadius(8)
-        .shadow(color: .black.opacity(0.1), radius: 4)
-    }
-
-    private var headerRow: some View {
-        HStack(spacing: 0) {
-            // Time column header
-            Text("Time")
-                .font(.caption)
-                .fontWeight(.bold)
-                .frame(width: 80, alignment: .center)
-                .padding(.vertical, 12)
-                .background(Color(uiColor: .systemGray5))
-
-            // Court column headers
-            ForEach(1...viewModel.effectiveNumberOfCourts(), id: \.self) { courtIndex in
-                Text("Court \(courtIndex)")
-                    .font(.caption)
-                    .fontWeight(.bold)
-                    .frame(width: 200, alignment: .center)
-                    .padding(.vertical, 12)
-                    .background(Color(uiColor: .systemGray5))
-
-                if courtIndex < viewModel.effectiveNumberOfCourts() {
-                    Divider()
-                }
-            }
-        }
-    }
-
-    private func timeSlotRow(timeSlot: Date) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                // Time label
-                Text(viewModel.formatTime(timeSlot))
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .frame(width: 80, alignment: .center)
-                    .padding(.vertical, 8)
-                    .background(Color(uiColor: .systemGray6))
-
-                // Court cells
-                ForEach(1...viewModel.effectiveNumberOfCourts(), id: \.self) { courtIndex in
-                    if let cell = viewModel.gridData[courtIndex]?[timeSlot] {
-                        DayGroupCell(cell: cell)
-                            .frame(width: 200)
-                            .onTapGesture {
-                                selectedCellForEdit = cell
-                                showingEditAssignmentSheet = true
-                            }
-                    } else {
-                        emptyCell
-                            .frame(width: 200)
-                    }
-
-                    if courtIndex < viewModel.effectiveNumberOfCourts() {
-                        Divider()
-                    }
-                }
-            }
-
-            Divider()
-        }
-    }
-
-    private var emptyCell: some View {
-        Rectangle()
-            .fill(Color(uiColor: .systemGray6).opacity(0.3))
-            .frame(height: 130)
-            .overlay(
-                Text("Empty")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            )
-    }
-
-    // MARK: - Unassigned Section
-
-    private var unassignedSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Unassigned Games")
-                .font(.title2)
-                .fontWeight(.bold)
-
-            // Group by category
-            ForEach(groupedUnassignedByCategory(), id: \.0.id) { category, cells in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(category.name)
-                        .font(.headline)
-                        .foregroundColor(categoryColor(for: category))
-
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 200))], spacing: 12) {
-                        ForEach(cells) { cell in
-                            DayGroupCell(cell: cell)
-                                .onTapGesture {
-                                    selectedCellForAssignment = cell
-                                    showingAssignmentSheet = true
-                                }
-                        }
-                    }
-                }
-                .padding()
-                .background(Color(uiColor: .systemGray6).opacity(0.3))
-                .cornerRadius(8)
-            }
-        }
-    }
-
     private func groupedUnassignedByCategory() -> [(Category, [ScheduleGridCell])] {
         var grouped: [UUID: (Category, [ScheduleGridCell])] = [:]
 
@@ -283,78 +205,106 @@ struct MasterScheduleView: View {
 
         return Array(grouped.values).sorted { $0.0.name < $1.0.name }
     }
-
-    private func categoryColor(for category: Category) -> Color {
-        return category.color
-    }
 }
 
-// MARK: - Day Group Cell
+// MARK: - Day Group Card (Mobile-optimized)
 
-struct DayGroupCell: View {
+struct DayGroupCard: View {
     let cell: ScheduleGridCell
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // Header: Category + Completion badge
-            HStack {
-                Text(cell.category.name)
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(categoryColor)
-                    .foregroundColor(.white)
-                    .cornerRadius(4)
+        HStack(spacing: 12) {
+            // Left indicator with category color
+            RoundedRectangle(cornerRadius: 4)
+                .fill(cell.category.color)
+                .frame(width: 6)
 
-                Spacer()
+            VStack(alignment: .leading, spacing: 8) {
+                // Header row
+                HStack {
+                    // Category badge
+                    Text(cell.category.name)
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(cell.category.color.opacity(0.2))
+                        .foregroundColor(cell.category.color)
+                        .cornerRadius(4)
 
-                // Completion badge
-                Text(cell.completionBadge)
-                    .font(.caption2)
-                    .fontWeight(.bold)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(cell.isComplete ? Color.green : Color.orange)
-                    .foregroundColor(.white)
-                    .cornerRadius(4)
-            }
+                    Text("Group \(cell.dayGroup.groupNumber)")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
 
-            // Group number
-            Text("Group \(cell.dayGroup.groupNumber)")
-                .font(.caption2)
-                .foregroundColor(.secondary)
+                    Spacer()
 
-            // Players
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(Array(cell.players.enumerated()), id: \.offset) { index, player in
+                    // Completion badge
                     HStack(spacing: 4) {
-                        Text("\(index + 1).")
+                        Image(systemName: cell.isComplete ? "checkmark.circle.fill" : "circle.dashed")
                             .font(.caption2)
-                            .foregroundColor(.secondary)
-                            .frame(width: 20, alignment: .leading)
+                        Text(cell.completionBadge)
+                            .font(.caption2)
+                            .fontWeight(.semibold)
+                    }
+                    .foregroundColor(cell.isComplete ? .green : .orange)
+                }
 
-                        Text(player.name)
-                            .font(.caption)
-                            .lineLimit(1)
+                // Players (2 columns on mobile)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 4) {
+                    ForEach(Array(cell.players.enumerated()), id: \.offset) { index, player in
+                        HStack(spacing: 4) {
+                            Text("\(index + 1).")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .frame(width: 16, alignment: .leading)
+
+                            Text(player.name)
+                                .font(.caption)
+                                .lineLimit(1)
+                        }
                     }
                 }
             }
-            .padding(.bottom, 2)
+            .padding(.vertical, 8)
         }
-        .padding(10)
-        .frame(minHeight: 130, alignment: .top)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(Color(uiColor: .systemBackground))
-        .cornerRadius(6)
-        .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .stroke(categoryColor, lineWidth: 1)
-        )
+        .padding(.leading, 4)
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .cornerRadius(8)
     }
+}
 
-    private var categoryColor: Color {
-        return cell.category.color
+// MARK: - Empty Court Slot
+
+struct EmptyCourtSlot: View {
+    let courtIndex: Int
+
+    var body: some View {
+        HStack {
+            RoundedRectangle(cornerRadius: 4)
+                .fill(Color.gray.opacity(0.3))
+                .frame(width: 6)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Image(systemName: "sportscourt")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Text("Court \(courtIndex)")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+
+                    Spacer()
+
+                    Text("Empty")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .padding(.vertical, 12)
+        }
+        .padding(.leading, 4)
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .cornerRadius(8)
     }
 }
 
@@ -367,18 +317,24 @@ struct CategoryFilterChip: View {
 
     var body: some View {
         Button(action: onTap) {
-            Text(category.name)
-                .font(.caption)
-                .fontWeight(isSelected ? .semibold : .regular)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(isSelected ? categoryColor : Color(uiColor: .systemGray5))
-                .foregroundColor(isSelected ? .white : .primary)
-                .cornerRadius(16)
-        }
-    }
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(category.color)
+                    .frame(width: 8, height: 8)
 
-    private var categoryColor: Color {
-        return category.color
+                Text(category.name)
+                    .font(.caption)
+                    .fontWeight(isSelected ? .semibold : .regular)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(isSelected ? category.color.opacity(0.2) : Color(uiColor: .systemGray5))
+            .foregroundColor(isSelected ? category.color : .primary)
+            .cornerRadius(16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(isSelected ? category.color : Color.clear, lineWidth: 1)
+            )
+        }
     }
 }

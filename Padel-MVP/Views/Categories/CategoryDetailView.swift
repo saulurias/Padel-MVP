@@ -228,21 +228,21 @@ struct CategoryDetailView: View {
                 Text(error)
             }
         }
-        .confirmationDialog("Generate Calendar?", isPresented: $showingGenerateConfirmation) {
+        .alert("Generate Calendar?", isPresented: $showingGenerateConfirmation) {
+            Button("Cancel", role: .cancel) { }
             Button("Generate") {
                 generateCalendar()
             }
-            Button("Cancel", role: .cancel) { }
         } message: {
             Text("This will create 5 matchdays with organized groups and rotations for all 16 players.")
         }
-        .confirmationDialog("Regenerate Calendar?", isPresented: $showingRegenerateConfirmation) {
+        .alert("Regenerate Calendar?", isPresented: $showingRegenerateConfirmation) {
+            Button("Cancel", role: .cancel) { }
             Button("Regenerate", role: .destructive) {
                 regenerateCalendar()
             }
-            Button("Cancel", role: .cancel) { }
         } message: {
-            Text("⚠️ WARNING: This will permanently delete:\n• All matchdays\n• All groups & rotations\n• All match scores\n• All court assignments\n• All point adjustments\n\nA new calendar will be generated from scratch.")
+            Text("⚠️ WARNING: This will permanently delete all matchdays, groups, rotations, match scores, court assignments, and point adjustments.\n\nA new calendar will be generated from scratch.")
         }
     }
 

@@ -20,19 +20,34 @@ struct PlayerStanding: Identifiable {
         pointsFor - pointsAgainst
     }
 
-    // For sorting - uses adjusted PF
+    // Adjusted differential: includes adjustments in the calculation
+    // Note: Adjustments affect ranking order, applied to pointsFor in all criteria
+    var adjustedDiff: Int {
+        adjustedPointsFor - pointsAgainst
+    }
+
+    // Ranking criteria (in order):
+    // 1. More adjusted pointsFor (descending)
+    // 2. Higher adjusted point differential (descending)
+    // 3. More gamesWon (descending)
+    // 4. Lower player.ranking as final tie-breaker (ascending)
     static func compare(_ lhs: PlayerStanding, _ rhs: PlayerStanding) -> Bool {
-        // 1) Adjusted Points For (PF_adjusted) - descending
+        // 1) Adjusted Points For - descending
         if lhs.adjustedPointsFor != rhs.adjustedPointsFor {
             return lhs.adjustedPointsFor > rhs.adjustedPointsFor
         }
 
-        // 2) Games Won (GW) - descending
+        // 2) Adjusted Point Differential - descending
+        if lhs.adjustedDiff != rhs.adjustedDiff {
+            return lhs.adjustedDiff > rhs.adjustedDiff
+        }
+
+        // 3) Games Won - descending
         if lhs.gamesWon != rhs.gamesWon {
             return lhs.gamesWon > rhs.gamesWon
         }
 
-        // 3) Diff - descending
-        return lhs.diff > rhs.diff
+        // 4) Player ranking - ascending (lower ranking number = higher priority)
+        return lhs.player.ranking < rhs.player.ranking
     }
 }

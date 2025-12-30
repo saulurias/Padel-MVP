@@ -89,11 +89,11 @@ struct MatchDaysListView: View {
                         }
                     }
                 }
-                .confirmationDialog("Regenerate Calendar?", isPresented: $showingConfirmation) {
+                .alert("Regenerate Calendar?", isPresented: $showingConfirmation) {
+                    Button("Cancel", role: .cancel) { }
                     Button("Regenerate", role: .destructive) {
                         viewModel.generateCalendar()
                     }
-                    Button("Cancel", role: .cancel) { }
                 } message: {
                     Text("This will delete the current calendar and generate a new one.")
                 }

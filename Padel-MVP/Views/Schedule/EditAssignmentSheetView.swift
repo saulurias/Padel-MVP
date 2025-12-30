@@ -165,16 +165,15 @@ struct EditAssignmentSheetView: View {
                     .disabled(!canSave)
                 }
             }
-            .confirmationDialog(
+            .alert(
                 "Clear Assignment?",
-                isPresented: $showingClearConfirmation,
-                titleVisibility: .visible
+                isPresented: $showingClearConfirmation
             ) {
+                Button("Cancel", role: .cancel) { }
                 Button("Clear", role: .destructive) {
                     onClear()
                     dismiss()
                 }
-                Button("Cancel", role: .cancel) { }
             } message: {
                 Text("This will unassign the game from Court \(cell.dayGroup.courtIndex ?? 0). It will appear in the Unassigned section.")
             }
